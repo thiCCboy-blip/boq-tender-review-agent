@@ -50,7 +50,9 @@ class Embedder(ABC):
 
     def __init__(self, model=None, cache_path=DEFAULT_CACHE_PATH):
         self.model = model or self.default_model()
-        self.cache_path = Path(cache_path)
+        # cache_path=None keeps vectors in memory only, for backends whose
+        # vectors must never share a cache file with the model embeddings.
+        self.cache_path = Path(cache_path) if cache_path is not None else None
         self._cache = self._load_cache()
 
     @classmethod
@@ -62,7 +64,7 @@ class Embedder(ABC):
         """Return {text: vector} for the given texts from the live backend."""
 
     def _load_cache(self):
-        if not self.cache_path.exists():
+        if self.cache_path is None or not self.cache_path.exists():
             return {}
         try:
             with self.cache_path.open("r", encoding="utf-8") as file:
@@ -71,6 +73,8 @@ class Embedder(ABC):
             return {}
 
     def _save_cache(self):
+        if self.cache_path is None:
+            return
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         with self.cache_path.open("w", encoding="utf-8") as file:
             json.dump(self._cache, file)
@@ -130,9 +134,9 @@ class TfidfEmbedder(Embedder):
     how much genuinely requires semantics.
     """
 
-    def __init__(self, corpus=None, cache_path=DEFAULT_CACHE_PATH):
+    def __init__(self, corpus=None):
         self._corpus = list(corpus or [])
-        super().__init__(cache_path=cache_path)
+        super().__init__(cache_path=None)
 
     @classmethod
     def default_model(cls):
@@ -167,19 +171,20 @@ class TfidfEmbedder(Embedder):
         return counts[term] * inverse
 
     def embed(self, texts):
-        # The cache is not reused across corpora, so a stale vector set cannot
-        # silently produce a wrong score for a different fixture.
-        self._cache = {}
-        return super().embed(texts)
+        # Derived from the corpus on every call, so there is nothing to cache.
+        # These sparse, corpus-specific vocabulary vectors must also never be
+        # written where the dense model embeddings live: a later run would score
+        # mismatched dimensions as 0.0 and silently report a zero match.
+        return self._fetch(texts)
 
 
-def build_tfidf_embedder(cases, cache_path=DEFAULT_CACHE_PATH):
+def build_tfidf_embedder(cases):
     """Build a TF-IDF embedder whose corpus is every candidate in the fixture."""
     corpus = []
     for case in cases:
         corpus.extend(item["description"] for item in case["candidates"])
         corpus.append(case["query"])
-    return TfidfEmbedder(corpus=corpus, cache_path=cache_path)
+    return TfidfEmbedder(corpus=corpus)
 
 
 def rank_token_overlap(query, candidates):
@@ -254,7 +259,7 @@ def build_embedder(method, cases, api_key=None, cache_path=DEFAULT_CACHE_PATH):
     """
     try:
         if method == "tfidf":
-            return build_tfidf_embedder(cases, cache_path=cache_path)
+            return build_tfidf_embedder(cases)
         if method in ("embedding", "hybrid", "hybrid_tfidf"):
             return OpenAIEmbedder(api_key=api_key, cache_path=cache_path)
     except Exception:  # noqa: BLE001 - availability is the caller's decision

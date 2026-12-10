@@ -203,18 +203,17 @@ def test_openai_embedder_explicit_empty_key_overrides_environment(tmp_path, monk
         raise AssertionError("An explicit empty key must not fall back to the environment")
 
 
-def test_tfidf_embedder_shares_one_vocabulary(tmp_path):
-    embedder = TfidfEmbedder(corpus=["reinforcement steel", "rebar fixing"], cache_path=tmp_path / "c.json")
+def test_tfidf_embedder_shares_one_vocabulary():
+    embedder = TfidfEmbedder(corpus=["reinforcement steel", "rebar fixing"])
     vectors = embedder.embed(["reinforcement steel", "rebar fixing", "roof covering"])
 
     lengths = {len(vector) for vector in vectors.values()}
     assert len(lengths) == 1
 
 
-def test_tfidf_embedder_ranks_shared_terms_above_unrelated(tmp_path):
+def test_tfidf_embedder_ranks_shared_terms_above_unrelated():
     embedder = TfidfEmbedder(
         corpus=["concrete work to foundations", "roof covering to flat roof", "masonry work"],
-        cache_path=tmp_path / "c.json",
     )
     texts = ["concrete work", "concrete work to foundations", "roof covering to flat roof"]
     vectors = embedder.embed(texts)
@@ -225,13 +224,22 @@ def test_tfidf_embedder_ranks_shared_terms_above_unrelated(tmp_path):
     )
 
 
-def test_tfidf_embedder_ignores_stale_cache(tmp_path):
-    cache_path = tmp_path / "cache.json"
-    cache_path.write_text(json.dumps({"roof covering": [1.0, 0.0]}), encoding="utf-8")
-    embedder = TfidfEmbedder(corpus=["roof covering", "concrete work"], cache_path=cache_path)
-    vectors = embedder.embed(["roof covering"])
+def test_tfidf_embedder_writes_no_cache():
+    embedder = TfidfEmbedder(corpus=["roof covering", "concrete work"])
+    embedder.embed(["roof covering"])
 
-    assert len(vectors["roof covering"]) > 2
+    assert embedder.cache_path is None
+
+
+def test_tfidf_run_does_not_overwrite_model_embedding_cache(tmp_path):
+    cache_path = tmp_path / "embedding_cache.json"
+    model_vectors = {"rebar fabrication and fixing": [0.1, 0.2, 0.3]}
+    cache_path.write_text(json.dumps(model_vectors), encoding="utf-8")
+
+    cases = [{"query": "reinforcement steel", "candidates": [{"description": "rebar fixing"}]}]
+    build_tfidf_embedder(cases).embed(["reinforcement steel", "rebar fixing"])
+
+    assert json.loads(cache_path.read_text(encoding="utf-8")) == model_vectors
 
 
 def test_build_tfidf_embedder_covers_every_candidate():
@@ -245,7 +253,7 @@ def test_build_tfidf_embedder_covers_every_candidate():
             "candidates": [{"description": "c"}],
         },
     ]
-    embedder = build_tfidf_embedder(cases, cache_path="data/test_cache.json")
+    embedder = build_tfidf_embedder(cases)
     vectors = embedder.embed(["a", "b", "c", "q1", "q2"])
 
     assert len(vectors) == 5
