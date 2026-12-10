@@ -10,6 +10,8 @@ This is a portfolio project built to demonstrate document extraction, structured
 
 Project documentation: [case study](CASE_STUDY.md) · [demo script](DEMO_SCRIPT.md)
 
+![BOQ review workspace](docs/screenshot.png)
+
 ## Features
 
 - Loads text, Markdown, and text-based PDF tender documents.
@@ -17,7 +19,7 @@ Project documentation: [case study](CASE_STUDY.md) · [demo script](DEMO_SCRIPT.
 - Uses OpenAI Structured Outputs with Pydantic schemas.
 - Matches BOQ rows to extracted tender items using token-overlap scoring.
 - Normalizes common unit variants such as `cubic metres` → `m3` and `tonnes` → `t`.
-- Compares token-overlap, TF-IDF, embedding, and hybrid retrieval strategies against a labelled set of synonym and hard-negative cases.
+- Implements token-overlap, TF-IDF, embedding, and hybrid retrieval strategies, and measures the two that need no API credit against a labelled set of synonym and hard-negative cases.
 - Runs deterministic quantity and amount checks.
 - Reports latency, token usage, and optional cost estimates for each AI run.
 - Reports precision, recall, F1, unit accuracy, and citation coverage on labelled sample data.
@@ -51,7 +53,7 @@ Edit `.env` and add your OpenAI API key:
 
 ```text
 OPENAI_API_KEY=your_key_here
-OPENAI_MODEL=gpt-6-luna
+OPENAI_MODEL=gpt-5.6-luna
 APP_PASSWORD=
 OPENAI_INPUT_COST_PER_MILLION=
 OPENAI_OUTPUT_COST_PER_MILLION=
@@ -80,7 +82,7 @@ Open `http://localhost:8501` if the browser does not open automatically. Upload 
 
    ```toml
    OPENAI_API_KEY = "your_openai_api_key"
-   OPENAI_MODEL = "gpt-6-luna"
+   OPENAI_MODEL = "gpt-5.6-luna"
    APP_PASSWORD = "use_a_private_password_for_the_demo"
    ```
 
@@ -176,6 +178,7 @@ evaluate_dataset.py     Multi-case evaluation harness
 evaluate_retrieval.py   Retrieval strategy comparison harness
 main.py                 Offline review example
 data/                   Sample inputs, fixtures, and expected items
+docs/                   Screenshot used in this README
 test_*.py               Automated tests
 ```
 
