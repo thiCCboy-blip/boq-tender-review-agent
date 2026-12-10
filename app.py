@@ -41,6 +41,19 @@ def is_file_too_large(uploaded_file):
     return uploaded_file is not None and uploaded_file.size > 10 * 1024 * 1024
 
 
+def review_failure_message(error):
+    """Turn the common API failures into a message a demo visitor can act on."""
+    status = getattr(error, "status_code", None)
+    text = str(error).lower()
+    if status in (401, 403):
+        return "The API key was rejected. Check OPENAI_API_KEY in the app secrets."
+    if status == 404 or ("model" in text and "not found" in text):
+        return "The configured model is not available to this API key. Check OPENAI_MODEL in the app secrets."
+    if status == 429:
+        return "The API rejected the request for a rate-limit or credit reason. Check the provider account, then try again."
+    return f"Review failed: {error}"
+
+
 MAX_REVIEWS_PER_SESSION = 5
 
 
@@ -318,7 +331,7 @@ if run_review:
                     extraction, metadata = extract_items_with_metadata(
                         tender_text,
                         api_key=get_secret("OPENAI_API_KEY"),
-                        model=get_secret("OPENAI_MODEL", "gpt-6-luna"),
+                        model=get_secret("OPENAI_MODEL", "gpt-5.6-luna"),
                         input_cost_per_million=get_secret("OPENAI_INPUT_COST_PER_MILLION"),
                         output_cost_per_million=get_secret("OPENAI_OUTPUT_COST_PER_MILLION"),
                     )
@@ -331,7 +344,7 @@ if run_review:
                         "metadata": metadata,
                     }
                 except Exception as error:
-                    st.error(f"Review failed: {error}")
+                    st.error(review_failure_message(error))
 
 if "review_report" in st.session_state:
     report = st.session_state["review_report"]

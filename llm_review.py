@@ -50,7 +50,7 @@ def extract_items_with_metadata(
     if not api_key or api_key == "replace_with_your_key":
         raise RuntimeError("Set OPENAI_API_KEY in the environment before running the AI step.")
 
-    resolved_model = model or os.getenv("OPENAI_MODEL", "gpt-6-luna")
+    resolved_model = model or os.getenv("OPENAI_MODEL", "gpt-5.6-luna")
     client = OpenAI(api_key=api_key)
     started_at = time.perf_counter()
     response = client.responses.parse(
